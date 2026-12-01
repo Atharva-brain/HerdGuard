@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HerdGuard – AI Early-Warning for Cattle Health</title>
+<meta name="description" content="Photograph a cow's skin and get an early-warning signal for lumpy skin disease, with clear next steps and a prompt to call a vet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Gujarati:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0E1A14; --card:#15271E; --line:#2E4D3C; --text:#F3EFE4; --muted:#A9B8AE;
+  --amber:#F4B942; --ok:#7FD6A3; --bad:#F26D5B; --warn:#F4B942;
+  --serif:Georgia,"Times New Roman","Noto Sans Devanagari","Noto Sans Gujarati",serif;
+  --sans:Calibri,"Segoe UI","Noto Sans Devanagari","Noto Sans Gujarati",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:17px;line-height:1.55}
+a{color:var(--amber)}
+h1,h2,h3{font-family:var(--serif);font-weight:400;line-height:1.2;margin:0 0 .5em}
+h1{font-size:clamp(2.2rem,6vw,3.6rem)} h2{font-size:clamp(1.7rem,4vw,2.4rem)} h3{font-size:1.25rem}
+p{margin:0 0 1em}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+header{position:sticky;top:0;z-index:20;background:rgba(14,26,20,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:16px;padding:10px 20px;max-width:1040px;margin:0 auto;flex-wrap:wrap}
+.brand{font-family:var(--serif);font-size:1.3rem;color:var(--text);text-decoration:none;letter-spacing:.02em}
+.brand b{color:var(--amber);font-weight:400}
+nav{display:flex;gap:4px;flex-wrap:wrap;flex:1}
+nav a{color:var(--muted);text-decoration:none;padding:6px 12px;border-radius:8px;font-size:.95rem}
+nav a:hover,nav a.on{color:var(--text);background:var(--card)}
+nav a.on{box-shadow:inset 0 -2px var(--amber)}
+.lang{display:flex;gap:4px}
+.lang button{background:none;border:1px solid var(--line);color:var(--muted);padding:5px 10px;border-radius:8px;cursor:pointer;font:inherit;font-size:.9rem}
+.lang button[aria-pressed=true]{background:var(--amber);color:#1a1a1a;border-color:var(--amber)}
+section.page{display:none;padding:44px 0 70px}
+section.page.on{display:block}
+.eyebrow{color:var(--amber);text-transform:uppercase;letter-spacing:.14em;font-size:.78rem;margin-bottom:10px}
+.lead{color:var(--muted);font-size:1.15rem;max-width:640px}
+.grid{display:grid;gap:16px}
+.g3{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
+.card .n{font-family:var(--serif);color:var(--amber);font-size:1.5rem;display:block;margin-bottom:6px}
+.btn{display:inline-block;background:var(--amber);color:#1a1a1a;border:0;border-radius:12px;padding:13px 22px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
+.btn:hover{filter:brightness(1.07)} .btn:focus-visible,button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.btn.ghost{background:none;color:var(--text);border:1px solid var(--line)}
+.btn.danger{background:var(--bad);color:#1a1a1a}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.hero{display:grid;grid-template-columns:1.2fr 1fr;gap:30px;align-items:center}
+.hero img{width:100%;max-width:440px;justify-self:center;filter:drop-shadow(0 14px 18px rgba(0,0,0,.4))}
+@media(max-width:760px){.hero{grid-template-columns:1fr}.hero img{max-width:280px;order:-1}}
+.row{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}
+.note{border-left:4px solid var(--amber);background:var(--card);padding:14px 18px;border-radius:0 12px 12px 0;color:var(--muted);font-size:.95rem}
+/* check page */
+.drop{border:2px dashed var(--line);border-radius:18px;padding:30px;text-align:center;background:var(--card);min-height:260px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+.drop.drag{border-color:var(--amber)}
+#preview{max-width:100%;max-height:340px;border-radius:12px;display:none}
+.result{display:none;margin-top:24px}
+.verdict{border-radius:16px;padding:22px;border:2px solid var(--line);background:var(--card)}
+.verdict.sick{border-color:var(--bad)} .verdict.ok{border-color:var(--ok)} .verdict.unsure,.verdict.other{border-color:var(--warn)}
+.verdict h3{font-size:1.6rem;margin-bottom:.2em}
+.tag{display:inline-block;font-size:.78rem;padding:3px 10px;border-radius:99px;background:var(--amber);color:#1a1a1a;font-weight:600;margin-bottom:10px}
+.bars{margin:16px 0}
+.bar-row{display:grid;grid-template-columns:150px 1fr 56px;gap:10px;align-items:center;font-size:.92rem;margin:6px 0}
+.track{height:12px;border-radius:99px;background:#0E1A14;overflow:hidden;border:1px solid var(--line)}
+.fill{height:100%;background:var(--amber);border-radius:99px;transition:width .5s}
+.steps li{margin:6px 0}
+.banner{background:#3a2a10;border:1px solid var(--amber);color:#ffe3a6;padding:10px 14px;border-radius:12px;font-size:.92rem;margin-bottom:16px;display:none}
+.vetbox{margin-top:18px;display:grid;gap:10px}
+.vetbox input{background:var(--bg);border:1px solid var(--line);color:var(--text);padding:11px 12px;border-radius:10px;font:inherit;width:100%;max-width:260px}
+.spin{display:none;margin:20px 0;color:var(--muted)}
+/* signs */
+.cowmap{position:relative;max-width:760px;margin:20px auto}
+.cowmap img{width:100%;display:block}
+.pin{position:absolute;transform:translate(-50%,-50%);width:34px;height:34px;border-radius:50%;background:var(--amber);color:#1a1a1a;font-weight:700;display:grid;place-items:center;border:3px solid var(--bg);cursor:pointer;font-family:var(--sans);box-shadow:0 0 0 0 rgba(244,185,66,.6);animation:pulse 2.2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 12px rgba(244,185,66,0)}100%{box-shadow:0 0 0 0 rgba(244,185,66,0)}}
+@media(prefers-reduced-motion:reduce){.pin{animation:none}}
+.signs{list-style:none;padding:0;margin:20px 0;display:grid;gap:10px}
+.signs li{display:grid;grid-template-columns:38px 1fr;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.signs li.hl{border-color:var(--amber)}
+.signs .b{width:30px;height:30px;border-radius:50%;background:var(--amber);color:#1a1a1a;font-weight:700;display:grid;place-items:center}
+/* flow */
+.flow{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;margin:18px 0}
+.flow .card{flex:1 1 150px;padding:16px}
+.flow .arr{align-self:center;color:var(--amber);font-size:1.5rem}
+table{border-collapse:collapse;width:100%;max-width:520px;margin:12px 0}
+td,th{border:1px solid var(--line);padding:10px;text-align:center}
+th{color:var(--muted);font-weight:400}
+.ph{color:var(--amber)}
+footer{border-top:1px solid var(--line);padding:26px 0;color:var(--muted);font-size:.9rem}
+footer .wrap{display:flex;gap:18px;justify-content:space-between;flex-wrap:wrap}
+.sr{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+<a class="sr" href="#main">Skip to content</a>
+<header>
+ <div class="bar">
+  <a class="brand" href="#home">Herd<b>Guard</b></a>
+  <nav id="nav" aria-label="Main">
+   <a href="#home" data-p="home" data-i="nav_home">Home</a>
+   <a href="#check" data-p="check" data-i="nav_check">Check My Cow</a>
+   <a href="#signs" data-p="signs" data-i="nav_signs">Warning Signs</a>
+   <a href="#how" data-p="how" data-i="nav_how">How It Works</a>
+   <a href="#responsible" data-p="responsible" data-i="nav_resp">Responsible Use</a>
+   <a href="#about" data-p="about" data-i="nav_about">About</a>
+  </nav>
+  <div class="lang" role="group" aria-label="Language">
+   <button data-l="en" aria-pressed="true">EN</button>
+   <button data-l="hi" aria-pressed="false">हिन्दी</button>
+   <button data-l="gu" aria-pressed="false">ગુજરાતી</button>
+  </div>
+ </div>
+</header>
+
+<main id="main" class="wrap">
+
+<!-- HOME -->
+<section class="page" id="p-home">
+ <div class="hero">
+  <div>
+   <div class="eyebrow" data-i="eyebrow">AI early-warning for cattle health</div>
+   <h1 data-i="h_title">Spot trouble early.<br>Protect the herd.</h1>
+   <p class="lead" data-i="h_lead">Take a clear photo of your cow's skin. HerdGuard gives an early warning for signs of lumpy skin disease and tells you what to do next.</p>
+   <div class="row">
+    <a class="btn" href="#check" data-i="h_cta">Check my cow</a>
+    <a class="btn ghost" href="#signs" data-i="h_cta2">What to look for</a>
+   </div>
+   <p class="note" style="margin-top:26px" data-i="disc">HerdGuard is an early-warning helper, not a diagnosis. Always confirm with a veterinarian.</p>
+  </div>
+  <img src="assets/cow-side.png" alt="Illustration of a spotted dairy cow">
+ </div>
+ <div class="grid g3" style="margin-top:50px">
+  <div class="card"><span class="n">01</span><h3 data-i="s1t">Snap a photo</h3><p data-i="s1d">Take or upload a clear picture of the animal's skin.</p></div>
+  <div class="card"><span class="n">02</span><h3 data-i="s2t">Get an early signal</h3><p data-i="s2d">The AI model flags possible signs, with a confidence score.</p></div>
+  <div class="card"><span class="n">03</span><h3 data-i="s3t">Take action</h3><p data-i="s3d">Follow simple steps and contact a vet quickly.</p></div>
+ </div>
+</section>
+
+<!-- CHECK -->
+<section class="page" id="p-check">
+ <div class="eyebrow" data-i="nav_check">Check My Cow</div>
+ <h2 data-i="c_title">Add a photo of the animal</h2>
+ <p class="lead" data-i="c_lead">Use daylight. Fill the frame with the skin or area you are worried about. Keep the camera steady.</p>
+ <div id="demoBanner" class="banner" role="status"></div>
+ <div class="drop" id="drop">
+  <img id="preview" alt="Selected photo preview">
+  <div id="dropText" data-i="c_drop">Drag a photo here, or choose one below</div>
+  <div class="row" style="margin:0;justify-content:center">
+   <label class="btn" for="cam" data-i="c_cam">Take photo</label>
+   <label class="btn ghost" for="file" data-i="c_up">Upload photo</label>
+  </div>
+  <input id="cam" type="file" accept="image/*" capture="environment" hidden>
+  <input id="file" type="file" accept="image/*" hidden>
+ </div>
+ <div class="row"><button class="btn" id="analyze" disabled data-i="c_go">Analyse photo</button></div>
+ <div class="spin" id="spin" role="status" data-i="c_wait">Analysing…</div>
+
+ <div class="result" id="result" aria-live="polite">
+  <div class="verdict" id="verdict">
+   <span class="tag" id="demoTag" style="display:none"></span>
+   <h3 id="vTitle"></h3>
+   <p id="vConf" style="color:var(--muted);margin:0"></p>
+   <div class="bars" id="bars"></div>
+   <p id="vText"></p>
+   <ol class="steps" id="vSteps"></ol>
+   <div class="row">
+    <button class="btn ghost" id="speak" data-i="c_read">🔊 Read aloud</button>
+    <a class="btn" id="findVet" target="_blank" rel="noopener" data-i="c_vet">Find nearest vet</a>
+    <a class="btn danger" id="callVet" href="tel:18001801551" data-i="c_call">Call Kisan Call Centre</a>
+   </div>
+   <div class="vetbox">
+    <label for="vetnum" style="color:var(--muted);font-size:.9rem" data-i="c_mynum">Save your own vet's number (stays only on this phone)</label>
+    <div class="row" style="margin:0">
+     <input id="vetnum" type="tel" inputmode="tel" placeholder="e.g. 98xxxxxxxx">
+     <button class="btn ghost" id="saveVet" data-i="c_save">Save</button>
+     <a class="btn" id="callMine" href="#" style="display:none" data-i="c_callmine">Call my vet</a>
+    </div>
+   </div>
+  </div>
+  <p class="note" style="margin-top:16px" data-i="disc">HerdGuard is an early-warning helper, not a diagnosis. Always confirm with a veterinarian.</p>
+  <p style="color:var(--muted);font-size:.88rem" data-i="c_priv">Your photo is analysed inside your browser. It is not uploaded or stored.</p>
+ </div>
+</section>
+
+<!-- SIGNS -->
+<section class="page" id="p-signs">
+ <div class="eyebrow" data-i="nav_signs">Warning Signs</div>
+ <h2 data-i="w_title">Warning signs to look for</h2>
+ <p class="lead" data-i="w_lead">Tap a number on the cow. If you see several signs together, isolate the animal and call a vet.</p>
+ <div class="cowmap" id="cowmap">
+  <img src="assets/cow-side.png" alt="Labelled cow diagram showing where warning signs appear">
+ </div>
+ <ul class="signs" id="signList"></ul>
+ <p class="note" data-i="w_note">Lumpy skin disease spreads through biting insects and contact. Keep the sick animal away from the herd, control flies and ticks, and do not move animals until a vet has seen them.</p>
+</section>
+
+<!-- HOW -->
+<section class="page" id="p-how">
+ <div class="eyebrow" data-i="nav_how">How It Works</div>
+ <h2 data-i="x_title">From photo to next steps</h2>
+ <div class="flow">
+  <div class="card"><h3 data-i="x1">Farmer</h3><p data-i="x1d">Takes or uploads a photo</p></div><div class="arr">→</div>
+  <div class="card"><h3 data-i="x2">Photo check</h3><p data-i="x2d">Image is resized in the browser</p></div><div class="arr">→</div>
+  <div class="card"><h3 data-i="x3">AI model</h3><p data-i="x3d">Classifies the image</p></div><div class="arr">→</div>
+  <div class="card"><h3 data-i="x4">Result</h3><p data-i="x4d">Label with confidence score</p></div><div class="arr">→</div>
+  <div class="card"><h3 data-i="x5">Advice</h3><p data-i="x5d">Next steps and vet alert</p></div>
+ </div>
+ <h3 data-i="x_model">About the model</h3>
+ <p data-i="x_model_d">HerdGuard uses image classification: a neural network trained on labelled cattle photos. It was trained with Google Teachable Machine and runs entirely in your browser using TensorFlow.js, so no server is needed.</p>
+ <div class="grid g2">
+  <div class="card"><h3 data-i="x_cls">Classes</h3>
+   <ul><li>Healthy</li><li>Lumpy skin signs</li><li>Other skin problem</li></ul></div>
+  <div class="card"><h3 data-i="x_data">Data</h3>
+   <p><span class="ph">[Dataset name &amp; licence — fill in]</span></p>
+   <p style="color:var(--muted);font-size:.9rem" data-i="x_data_d">Public cattle skin images, split into training and a held-out test set (about 20%).</p></div>
+ </div>
+ <h3 style="margin-top:28px" data-i="x_res">Results on unseen test photos</h3>
+ <p style="color:var(--muted)" data-i="x_res_d">Because a missed sick animal costs more than a false alarm, recall on the sick class is our priority.</p>
+ <table aria-label="Confusion matrix">
+  <tr><th></th><th>Predicted: Sick</th><th>Predicted: Healthy</th></tr>
+  <tr><th>Actual: Sick</th><td class="ph" id="cm_tp">TP = ?</td><td class="ph" id="cm_fn">FN = ?</td></tr>
+  <tr><th>Actual: Healthy</th><td class="ph" id="cm_fp">FP = ?</td><td class="ph" id="cm_tn">TN = ?</td></tr>
+ </table>
+ <p>Accuracy <b class="ph" id="m_acc">?</b> · Precision <b class="ph" id="m_prec">?</b> · Recall <b class="ph" id="m_rec">?</b> · F1 <b class="ph" id="m_f1">?</b></p>
+</section>
+
+<!-- RESPONSIBLE -->
+<section class="page" id="p-responsible">
+ <div class="eyebrow" data-i="nav_resp">Responsible Use</div>
+ <h2 data-i="r_title">Honest about what it can and cannot do</h2>
+ <div class="grid g3">
+  <div class="card"><span class="n">01</span><h3 data-i="r1t">Safe &amp; honest</h3><p data-i="r1d">An early-warning helper, not a diagnosis. Always confirm with a vet.</p></div>
+  <div class="card"><span class="n">02</span><h3 data-i="r2t">Transparent &amp; fair</h3><p data-i="r2d">We show the confidence score and say when the model is unsure. We test on different breeds, coat colours and lighting.</p></div>
+  <div class="card"><span class="n">03</span><h3 data-i="r3t">Private by default</h3><p data-i="r3d">Photos are processed in your browser and are never stored. No location is collected, in line with the DPDP Act, 2023.</p></div>
+ </div>
+ <h3 style="margin-top:30px" data-i="r_lim">Known limits</h3>
+ <ul data-i-list="r_lims"></ul>
+</section>
+
+<!-- ABOUT -->
+<section class="page" id="p-about">
+ <div class="eyebrow" data-i="nav_about">About</div>
+ <h2 data-i="a_title">About the team</h2>
+ <p class="lead" data-i="a_lead">HerdGuard is a first-year Fundamentals of AI project at Unitedworld Institute of Technology (UIT), Karnavati University.</p>
+ <div class="grid g3" style="margin-top:20px">
+  <div class="card"><h3>Mehta Atharva Vimal</h3><p style="color:var(--muted)">2000017148</p></div>
+  <div class="card"><h3>Madhuram Patel</h3><p style="color:var(--muted)">2000017253</p></div>
+  <div class="card"><h3>Harsh Kotecha</h3><p style="color:var(--muted)">2000017340</p></div>
+  <div class="card"><h3>Tirth AshwinKumar Patel</h3><p style="color:var(--muted)">2000017141</p></div>
+  <div class="card"><h3>Smit Maniya</h3><p style="color:var(--muted)">2000017344</p></div>
+ </div>
+ <p style="margin-top:20px;color:var(--muted)">Subject: Fundamentals of AI (26UTU01003) · Group <span class="ph">[number]</span> · Academic Year 2026–27</p>
+ <h3 style="margin-top:28px" data-i="a_cred">Credits</h3>
+ <ul><li>Dataset: <span class="ph">[name, author, licence, link]</span></li>
+ <li>Model training: Google Teachable Machine · TensorFlow.js</li>
+ <li data-i="a_art">Cow illustrations: original artwork made for this project.</li></ul>
+</section>
+
+</main>
+
+<footer><div class="wrap"><span>HerdGuard · FAI Final Project</span><span data-i="disc">HerdGuard is an early-warning helper, not a diagnosis. Always confirm with a veterinarian.</span></div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.5/dist/teachablemachine-image.min.js"></script>
+<script>
+/* ============ CONFIG — edit these ============ */
+const MODEL_URL = "./model/";      // folder holding model.json, metadata.json, weights.bin (exported from Teachable Machine)
+const SURE = 0.70;                 // below this top confidence we say "not sure"
+const SICK_WARN = 0.40;            // if Lumpy-skin probability >= this, still raise a warning (favours recall)
+/* ============================================= */
+
+const T = {
+en:{nav_home:"Home",nav_check:"Check My Cow",nav_signs:"Warning Signs",nav_how:"How It Works",nav_resp:"Responsible Use",nav_about:"About",
+eyebrow:"AI early-warning for cattle health",h_title:"Spot trouble early.<br>Protect the herd.",
+h_lead:"Take a clear photo of your cow's skin. HerdGuard gives an early warning for signs of lumpy skin disease and tells you what to do next.",
+h_cta:"Check my cow",h_cta2:"What to look for",disc:"HerdGuard is an early-warning helper, not a diagnosis. Always confirm with a veterinarian.",
+s1t:"Snap a photo",s1d:"Take or upload a clear picture of the animal's skin.",s2t:"Get an early signal",s2d:"The AI model flags possible signs, with a confidence score.",s3t:"Take action",s3d:"Follow simple steps and contact a vet quickly.",
+c_title:"Add a photo of the animal",c_lead:"Use daylight. Fill the frame with the skin or area you are worried about. Keep the camera steady.",
+c_drop:"Drag a photo here, or choose one below",c_cam:"Take photo",c_up:"Upload photo",c_go:"Analyse photo",c_wait:"Analysing…",
+c_read:"🔊 Read aloud",c_vet:"Find nearest vet",c_call:"Call Kisan Call Centre",c_mynum:"Save your own vet's number (stays only on this phone)",c_save:"Save",c_callmine:"Call my vet",
+c_priv:"Your photo is analysed inside your browser. It is not uploaded or stored.",
+w_title:"Warning signs to look for",w_lead:"Tap a number on the cow. If you see several signs together, isolate the animal and call a vet.",
+w_note:"Lumpy skin disease spreads through biting insects and contact. Keep the sick animal away from the herd, control flies and ticks, and do not move animals until a vet has seen them.",
+x_title:"From photo to next steps",x1:"Farmer",x1d:"Takes or uploads a photo",x2:"Photo check",x2d:"Image is resized in the browser",x3:"AI model",x3d:"Classifies the image",x4:"Result",x4d:"Label with confidence score",x5:"Advice",x5d:"Next steps and vet alert",
+x_model:"About the model",x_model_d:"HerdGuard uses image classification: a neural network trained on labelled cattle photos. It was trained with Google Teachable Machine and runs entirely in your browser using TensorFlow.js, so no server is needed.",
+x_cls:"Classes",x_data:"Data",x_data_d:"Public cattle skin images, split into training and a held-out test set (about 20%).",
+x_res:"Results on unseen test photos",x_res_d:"Because a missed sick animal costs more than a false alarm, recall on the sick class is our priority.",
+r_title:"Honest about what it can and cannot do",r1t:"Safe & honest",r1d:"An early-warning helper, not a diagnosis. Always confirm with a vet.",
+r2t:"Transparent & fair",r2d:"We show the confidence score and say when the model is unsure. We test on different breeds, coat colours and lighting.",
+r3t:"Private by default",r3d:"Photos are processed in your browser and are never stored. No location is collected, in line with the DPDP Act, 2023.",
+r_lim:"Known limits",r_lims:["It only looks at one photo; it cannot measure fever or see inside the animal.","It may do worse on breeds, coat colours, lighting or angles that were rare in the training photos.","Early or small nodules can be missed. A 'healthy' result never means the animal is safe.","It knows only three classes and may guess wrongly on anything else."],
+a_title:"About the team",a_lead:"HerdGuard is a first-year Fundamentals of AI project at Unitedworld Institute of Technology (UIT), Karnavati University.",a_cred:"Credits",a_art:"Cow illustrations: original artwork made for this project.",
+signs:["Firm, raised skin lumps (nodules), about 2–5 cm, on the neck, body, legs or udder","Swollen lymph nodes in front of the shoulder","Fever, dullness and loss of appetite","Watery discharge from eyes or nose, drooling","Sudden drop in milk","Swollen legs or brisket; the animal walks stiffly"],
+demo:"DEMO MODE: no trained model was found in the /model folder, so results below are placeholders and NOT a real analysis.",demoTag:"DEMO RESULT – NOT REAL",
+conf:"Confidence",unsure:"Not sure",unsureT:"The model is not confident about this photo. Retake it in daylight and closer, and if you are worried, call a vet.",
+healthy:"No clear warning signs",lumpy:"Possible lumpy skin signs",other:"Possible other skin problem",
+tHealthy:"The model did not find clear warning signs in this photo. This is not a guarantee. Keep watching the animal and check again if anything changes.",
+tLumpy:"The photo shows patterns that may match lumpy skin disease. Act now, even though this is not a diagnosis.",
+tOther:"The photo may show a skin problem that is not lumpy skin disease. A vet should look at it.",
+sHealthy:["Check other areas of the body, too.","Re-check in a day or two.","Call a vet if you see lumps, fever or a drop in milk."],
+sLumpy:["Separate this animal from the herd now.","Call a vet today.","Do not move or sell any animals.","Control flies, mosquitoes and ticks around the animal.","Wash hands and clean tools after touching it."],
+sOther:["Keep the animal separate until the vet has checked it.","Call a vet or animal-health worker.","Take more photos in daylight to show the vet."],
+sUnsure:["Retake the photo closer and in daylight.","If the animal looks unwell, call a vet anyway."],
+noImg:"Please add a photo first.",loadErr:"Could not read that photo."},
+
+hi:{nav_home:"मुख्य पृष्ठ",nav_check:"गाय की जाँच",nav_signs:"चेतावनी के संकेत",nav_how:"यह कैसे काम करता है",nav_resp:"ज़िम्मेदार उपयोग",nav_about:"हमारे बारे में",
+eyebrow:"पशु स्वास्थ्य के लिए AI पूर्व-चेतावनी",h_title:"समस्या जल्दी पहचानें।<br>अपने पशुओं को बचाएँ।",
+h_lead:"अपनी गाय की त्वचा की साफ़ फ़ोटो लें। HerdGuard लम्पी स्किन रोग के संकेतों की शुरुआती चेतावनी देता है और बताता है कि आगे क्या करना है।",
+h_cta:"मेरी गाय की जाँच करें",h_cta2:"क्या देखना है",disc:"HerdGuard केवल एक शुरुआती चेतावनी सहायक है, बीमारी की पुष्टि नहीं। हमेशा पशु चिकित्सक से पक्का करें।",
+s1t:"फ़ोटो लें",s1d:"पशु की त्वचा की साफ़ फ़ोटो लें या अपलोड करें।",s2t:"शुरुआती संकेत पाएँ",s2d:"AI मॉडल संभावित लक्षण बताता है, साथ में भरोसे का प्रतिशत।",s3t:"कदम उठाएँ",s3d:"आसान सुझाव मानें और तुरंत पशु चिकित्सक से संपर्क करें।",
+c_title:"पशु की फ़ोटो जोड़ें",c_lead:"दिन की रोशनी में फ़ोटो लें। जिस जगह की चिंता है उसे फ़्रेम में भरें। कैमरा स्थिर रखें।",
+c_drop:"फ़ोटो यहाँ खींचकर लाएँ, या नीचे से चुनें",c_cam:"फ़ोटो लें",c_up:"फ़ोटो अपलोड करें",c_go:"फ़ोटो जाँचें",c_wait:"जाँच हो रही है…",
+c_read:"🔊 सुनें",c_vet:"नज़दीकी पशु चिकित्सक खोजें",c_call:"किसान कॉल सेंटर को फ़ोन करें",c_mynum:"अपने पशु चिकित्सक का नंबर सेव करें (सिर्फ़ इसी फ़ोन में रहेगा)",c_save:"सेव करें",c_callmine:"मेरे डॉक्टर को फ़ोन करें",
+c_priv:"आपकी फ़ोटो आपके ब्राउज़र में ही जाँची जाती है। उसे अपलोड या सेव नहीं किया जाता।",
+w_title:"इन चेतावनी संकेतों को देखें",w_lead:"गाय पर किसी नंबर को दबाएँ। अगर कई संकेत साथ दिखें, तो पशु को अलग करें और डॉक्टर को बुलाएँ।",
+w_note:"लम्पी स्किन रोग काटने वाले कीड़ों और संपर्क से फैलता है। बीमार पशु को झुंड से दूर रखें, मक्खी-मच्छर-किलनी पर नियंत्रण करें, और डॉक्टर के देखने तक पशुओं को इधर-उधर न ले जाएँ।",
+x_title:"फ़ोटो से अगले कदम तक",x1:"किसान",x1d:"फ़ोटो लेता या अपलोड करता है",x2:"फ़ोटो जाँच",x2d:"ब्राउज़र में फ़ोटो का आकार ठीक होता है",x3:"AI मॉडल",x3d:"फ़ोटो को वर्गीकृत करता है",x4:"नतीजा",x4d:"लेबल और भरोसे का प्रतिशत",x5:"सलाह",x5d:"अगले कदम और डॉक्टर के लिए चेतावनी",
+x_model:"मॉडल के बारे में",x_model_d:"HerdGuard इमेज क्लासिफ़िकेशन का उपयोग करता है: एक न्यूरल नेटवर्क जिसे लेबल लगी पशु-फ़ोटो पर सिखाया गया है। इसे Google Teachable Machine से बनाया गया है और यह TensorFlow.js से सीधे आपके ब्राउज़र में चलता है।",
+x_cls:"श्रेणियाँ",x_data:"डेटा",x_data_d:"पशुओं की त्वचा की सार्वजनिक फ़ोटो, ट्रेनिंग और अलग रखे गए टेस्ट सेट (लगभग 20%) में बँटी हुई।",
+x_res:"अनदेखी टेस्ट फ़ोटो पर नतीजे",x_res_d:"बीमार पशु का छूट जाना झूठे अलार्म से ज़्यादा नुकसानदेह है, इसलिए बीमार श्रेणी में रिकॉल हमारी प्राथमिकता है।",
+r_title:"यह ईमानदारी से बताता है कि क्या कर सकता है और क्या नहीं",r1t:"सुरक्षित और ईमानदार",r1d:"शुरुआती चेतावनी सहायक, बीमारी की पुष्टि नहीं। हमेशा डॉक्टर से पक्का करें।",
+r2t:"पारदर्शी और निष्पक्ष",r2d:"हम भरोसे का प्रतिशत दिखाते हैं और अनिश्चित होने पर बताते हैं। अलग-अलग नस्ल, रंग और रोशनी में जाँच करते हैं।",
+r3t:"डिफ़ॉल्ट रूप से निजी",r3d:"फ़ोटो आपके ब्राउज़र में ही जाँची जाती है, सेव नहीं होती। कोई लोकेशन नहीं ली जाती (DPDP अधिनियम, 2023 के अनुरूप)।",
+r_lim:"सीमाएँ",r_lims:["यह सिर्फ़ एक फ़ोटो देखता है; बुखार नहीं माप सकता और शरीर के अंदर नहीं देख सकता।","जो नस्लें, रंग, रोशनी या कोण ट्रेनिंग में कम थे, उन पर यह कमज़ोर हो सकता है।","शुरुआती या छोटी गाँठें छूट सकती हैं। “स्वस्थ” नतीजे का मतलब यह नहीं कि पशु सुरक्षित है।","यह सिर्फ़ तीन श्रेणियाँ जानता है और बाकी चीज़ों पर ग़लत अंदाज़ा लगा सकता है।"],
+a_title:"हमारी टीम",a_lead:"HerdGuard, यूनाइटेडवर्ल्ड इंस्टीट्यूट ऑफ़ टेक्नोलॉजी (UIT), करनावती यूनिवर्सिटी में प्रथम वर्ष का फ़ंडामेंटल्स ऑफ़ AI प्रोजेक्ट है।",a_cred:"आभार",a_art:"गाय के चित्र: इस प्रोजेक्ट के लिए बनाई गई मौलिक कलाकृति।",
+signs:["त्वचा पर सख़्त, उभरी हुई गाँठें (लगभग 2–5 सेमी): गर्दन, शरीर, पैर या थन पर","कंधे के आगे की लसीका ग्रंथियों में सूजन","बुखार, सुस्ती और भूख कम होना","आँख या नाक से पानी जैसा स्राव, लार टपकना","दूध में अचानक कमी","पैरों या छाती के नीचे सूजन; पशु अकड़कर चलता है"],
+demo:"डेमो मोड: /model फ़ोल्डर में प्रशिक्षित मॉडल नहीं मिला, इसलिए नीचे के नतीजे नकली हैं और असली जाँच नहीं हैं।",demoTag:"डेमो नतीजा – असली नहीं",
+conf:"भरोसा",unsure:"पक्का नहीं",unsureT:"मॉडल को इस फ़ोटो पर भरोसा नहीं है। दिन की रोशनी में नज़दीक से फिर फ़ोटो लें, और चिंता हो तो डॉक्टर को फ़ोन करें।",
+healthy:"कोई साफ़ चेतावनी संकेत नहीं",lumpy:"लम्पी स्किन के संभावित संकेत",other:"त्वचा की कोई और समस्या संभव",
+tHealthy:"मॉडल को इस फ़ोटो में साफ़ चेतावनी संकेत नहीं मिले। यह गारंटी नहीं है। पशु पर नज़र रखें और कुछ बदले तो फिर जाँचें।",
+tLumpy:"फ़ोटो में ऐसे पैटर्न हैं जो लम्पी स्किन रोग से मिल सकते हैं। यह पुष्टि नहीं है, फिर भी अभी कदम उठाएँ।",
+tOther:"फ़ोटो में त्वचा की ऐसी समस्या हो सकती है जो लम्पी स्किन नहीं है। डॉक्टर को दिखाएँ।",
+sHealthy:["शरीर के बाकी हिस्से भी देखें।","एक-दो दिन में फिर जाँचें।","गाँठ, बुखार या दूध में कमी दिखे तो डॉक्टर को बुलाएँ।"],
+sLumpy:["इस पशु को अभी झुंड से अलग करें।","आज ही पशु चिकित्सक को बुलाएँ।","किसी पशु को न हटाएँ, न बेचें।","पशु के आसपास मक्खी, मच्छर और किलनी पर नियंत्रण करें।","छूने के बाद हाथ धोएँ और औज़ार साफ़ करें।"],
+sOther:["डॉक्टर के देखने तक पशु को अलग रखें।","पशु चिकित्सक या पशु-स्वास्थ्य कार्यकर्ता को बुलाएँ।","डॉक्टर को दिखाने के लिए दिन की रोशनी में और फ़ोटो लें।"],
+sUnsure:["नज़दीक से, दिन की रोशनी में फिर फ़ोटो लें।","पशु बीमार लगे तो फिर भी डॉक्टर को फ़ोन करें।"],
+noImg:"पहले फ़ोटो जोड़ें।",loadErr:"यह फ़ोटो पढ़ी नहीं जा सकी।"},
+
+gu:{nav_home:"હોમ",nav_check:"ગાયની તપાસ",nav_signs:"ચેતવણીનાં ચિહ્નો",nav_how:"આ કેવી રીતે કામ કરે છે",nav_resp:"જવાબદાર ઉપયોગ",nav_about:"અમારા વિશે",
+eyebrow:"પશુ આરોગ્ય માટે AI પૂર્વ-ચેતવણી",h_title:"સમસ્યા વહેલી ઓળખો.<br>તમારા પશુઓને બચાવો.",
+h_lead:"તમારી ગાયની ચામડીનો સ્પષ્ટ ફોટો લો. HerdGuard લમ્પી સ્કિન રોગનાં ચિહ્નોની શરૂઆતની ચેતવણી આપે છે અને આગળ શું કરવું તે જણાવે છે.",
+h_cta:"મારી ગાય તપાસો",h_cta2:"શું જોવું",disc:"HerdGuard ફક્ત શરૂઆતની ચેતવણી આપતો સહાયક છે, રોગનું નિદાન નથી. હંમેશા પશુ ચિકિત્સક પાસે ખાતરી કરો.",
+s1t:"ફોટો લો",s1d:"પશુની ચામડીનો સ્પષ્ટ ફોટો લો અથવા અપલોડ કરો.",s2t:"શરૂઆતનો સંકેત મેળવો",s2d:"AI મોડેલ સંભવિત લક્ષણો બતાવે છે, સાથે ભરોસાની ટકાવારી.",s3t:"પગલાં લો",s3d:"સરળ સૂચનો અનુસરો અને તરત પશુ ચિકિત્સકનો સંપર્ક કરો.",
+c_title:"પશુનો ફોટો ઉમેરો",c_lead:"દિવસના અજવાળામાં ફોટો લો. જે જગ્યાની ચિંતા હોય તેને ફ્રેમમાં ભરો. કેમેરા સ્થિર રાખો.",
+c_drop:"ફોટો અહીં ખેંચી લાવો, અથવા નીચેથી પસંદ કરો",c_cam:"ફોટો લો",c_up:"ફોટો અપલોડ કરો",c_go:"ફોટો તપાસો",c_wait:"તપાસ ચાલુ છે…",
+c_read:"🔊 સાંભળો",c_vet:"નજીકના પશુ ચિકિત્સક શોધો",c_call:"કિસાન કૉલ સેન્ટરને ફોન કરો",c_mynum:"તમારા પશુ ચિકિત્સકનો નંબર સેવ કરો (ફક્ત આ ફોનમાં રહેશે)",c_save:"સેવ કરો",c_callmine:"મારા ડૉક્ટરને ફોન કરો",
+c_priv:"તમારો ફોટો તમારા બ્રાઉઝરમાં જ તપાસાય છે. તે અપલોડ કે સેવ થતો નથી.",
+w_title:"આ ચેતવણીનાં ચિહ્નો જુઓ",w_lead:"ગાય પરનો કોઈ નંબર દબાવો. જો ઘણાં ચિહ્નો સાથે દેખાય, તો પશુને અલગ કરો અને ડૉક્ટરને બોલાવો.",
+w_note:"લમ્પી સ્કિન રોગ કરડતાં જીવજંતુઓ અને સંપર્કથી ફેલાય છે. બીમાર પશુને ટોળાથી દૂર રાખો, માખી-મચ્છર-ઇતરડી પર નિયંત્રણ કરો, અને ડૉક્ટર તપાસે ત્યાં સુધી પશુઓને ખસેડશો નહીં.",
+x_title:"ફોટોથી આગળના પગલાં સુધી",x1:"ખેડૂત",x1d:"ફોટો લે છે અથવા અપલોડ કરે છે",x2:"ફોટો તપાસ",x2d:"બ્રાઉઝરમાં ફોટોનું માપ ગોઠવાય છે",x3:"AI મોડેલ",x3d:"ફોટાનું વર્ગીકરણ કરે છે",x4:"પરિણામ",x4d:"લેબલ અને ભરોસાની ટકાવારી",x5:"સલાહ",x5d:"આગળનાં પગલાં અને ડૉક્ટર માટે ચેતવણી",
+x_model:"મોડેલ વિશે",x_model_d:"HerdGuard ઇમેજ ક્લાસિફિકેશન વાપરે છે: લેબલ કરેલા પશુ ફોટા પર શીખવાયેલું ન્યુરલ નેટવર્ક. તે Google Teachable Machine થી બનેલું છે અને TensorFlow.js દ્વારા સીધું તમારા બ્રાઉઝરમાં ચાલે છે.",
+x_cls:"શ્રેણીઓ",x_data:"ડેટા",x_data_d:"પશુઓની ચામડીના જાહેર ફોટા, ટ્રેનિંગ અને અલગ રાખેલા ટેસ્ટ સેટ (લગભગ 20%) માં વહેંચેલા.",
+x_res:"અજાણ્યા ટેસ્ટ ફોટા પરનાં પરિણામો",x_res_d:"બીમાર પશુ ચૂકી જવું એ ખોટા એલાર્મ કરતાં વધુ નુકસાનકારક છે, તેથી બીમાર શ્રેણીમાં રિકૉલ અમારી પ્રાથમિકતા છે.",
+r_title:"તે શું કરી શકે અને શું નહીં તે વિશે પ્રામાણિક",r1t:"સુરક્ષિત અને પ્રામાણિક",r1d:"શરૂઆતની ચેતવણી આપતો સહાયક, નિદાન નથી. હંમેશા ડૉક્ટર પાસે ખાતરી કરો.",
+r2t:"પારદર્શક અને ન્યાયી",r2d:"અમે ભરોસાની ટકાવારી બતાવીએ છીએ અને અનિશ્ચિત હોય ત્યારે કહીએ છીએ. જુદી જુદી જાત, રંગ અને અજવાળામાં ચકાસીએ છીએ.",
+r3t:"ડિફૉલ્ટ રૂપે ખાનગી",r3d:"ફોટા તમારા બ્રાઉઝરમાં જ તપાસાય છે, સેવ થતા નથી. કોઈ લોકેશન લેવાતું નથી (DPDP અધિનિયમ, 2023 મુજબ).",
+r_lim:"મર્યાદાઓ",r_lims:["તે ફક્ત એક ફોટો જુએ છે; તાવ માપી શકતો નથી અને શરીરની અંદર જોઈ શકતો નથી.","ટ્રેનિંગમાં જે જાત, રંગ, અજવાળું કે ખૂણા ઓછા હતા તેના પર તે નબળું પડી શકે છે.","શરૂઆતની કે નાની ગાંઠો ચૂકી શકાય. “સ્વસ્થ” પરિણામનો અર્થ એ નથી કે પશુ સુરક્ષિત છે.","તે ફક્ત ત્રણ શ્રેણીઓ જાણે છે અને બીજી બાબતો પર ખોટો અંદાજ લગાવી શકે છે."],
+a_title:"અમારી ટીમ",a_lead:"HerdGuard એ યુનાઇટેડવર્લ્ડ ઇન્સ્ટિટ્યૂટ ઑફ ટેક્નોલૉજી (UIT), કર્ણાવતી યુનિવર્સિટીનો પ્રથમ વર્ષનો ફંડામેન્ટલ્સ ઑફ AI પ્રોજેક્ટ છે.",a_cred:"આભાર",a_art:"ગાયનાં ચિત્રો: આ પ્રોજેક્ટ માટે બનાવેલી મૌલિક કલાકૃતિ.",
+signs:["ચામડી પર સખત, ઊપસેલી ગાંઠો (લગભગ 2–5 સેમી): ગરદન, શરીર, પગ કે આંચળ પર","ખભાની આગળની લસિકા ગ્રંથિઓમાં સોજો","તાવ, સુસ્તી અને ભૂખ ઓછી થવી","આંખ કે નાકમાંથી પાણી જેવો સ્રાવ, લાળ પડવી","દૂધમાં અચાનક ઘટાડો","પગ કે છાતી નીચે સોજો; પશુ અકડાઈને ચાલે છે"],
+demo:"ડેમો મોડ: /model ફોલ્ડરમાં તાલીમ પામેલું મોડેલ મળ્યું નથી, તેથી નીચેનાં પરિણામો નકલી છે અને સાચી તપાસ નથી.",demoTag:"ડેમો પરિણામ – સાચું નથી",
+conf:"ભરોસો",unsure:"ખાતરી નથી",unsureT:"મોડેલને આ ફોટા પર ભરોસો નથી. દિવસના અજવાળામાં નજીકથી ફરી ફોટો લો, અને ચિંતા હોય તો ડૉક્ટરને ફોન કરો.",
+healthy:"કોઈ સ્પષ્ટ ચેતવણી ચિહ્ન નથી",lumpy:"લમ્પી સ્કિનનાં સંભવિત ચિહ્નો",other:"ચામડીની બીજી સમસ્યા સંભવિત",
+tHealthy:"મોડેલને આ ફોટામાં સ્પષ્ટ ચેતવણી ચિહ્નો મળ્યાં નથી. આ ખાતરી નથી. પશુ પર નજર રાખો અને કંઈ બદલાય તો ફરી તપાસો.",
+tLumpy:"ફોટામાં એવી પેટર્ન છે જે લમ્પી સ્કિન રોગ સાથે મળતી આવી શકે. આ નિદાન નથી, છતાં હમણાં જ પગલાં લો.",
+tOther:"ફોટામાં ચામડીની એવી સમસ્યા હોઈ શકે જે લમ્પી સ્કિન નથી. ડૉક્ટરને બતાવો.",
+sHealthy:["શરીરના બીજા ભાગો પણ જુઓ.","એક-બે દિવસમાં ફરી તપાસો.","ગાંઠ, તાવ કે દૂધમાં ઘટાડો દેખાય તો ડૉક્ટરને બોલાવો."],
+sLumpy:["આ પશુને હમણાં જ ટોળાથી અલગ કરો.","આજે જ પશુ ચિકિત્સકને બોલાવો.","કોઈ પશુને ખસેડશો નહીં કે વેચશો નહીં.","પશુની આસપાસ માખી, મચ્છર અને ઇતરડી પર નિયંત્રણ કરો.","અડક્યા પછી હાથ ધોવો અને સાધનો સાફ કરો."],
+sOther:["ડૉક્ટર તપાસે ત્યાં સુધી પશુને અલગ રાખો.","પશુ ચિકિત્સક કે પશુ-આરોગ્ય કાર્યકરને બોલાવો.","ડૉક્ટરને બતાવવા દિવસના અજવાળામાં વધુ ફોટા લો."],
+sUnsure:["નજીકથી, દિવસના અજવાળામાં ફરી ફોટો લો.","પશુ બીમાર લાગે તો પણ ડૉક્ટરને ફોન કરો."],
+noImg:"પહેલા ફોટો ઉમેરો.",loadErr:"આ ફોટો વાંચી શકાયો નહીં."}
+};
+const SPEECH={en:"en-IN",hi:"hi-IN",gu:"gu-IN"};
+/* warning-sign pin positions on cow-side.png, in % of the image */
+const PINS_FIX={0:[43,42],1:[74,48],2:[80,34],3:[89,48],4:[42,71],5:[64,74]};
+
+let lang="en", model=null, demo=false, lastSpeech="", currentImg=null;
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const t=k=>T[lang][k]??T.en[k];
+
+function applyLang(){
+  document.documentElement.lang=lang;
+  $$("[data-i]").forEach(e=>{const v=t(e.dataset.i); if(v!==undefined) e.innerHTML=v;});
+  $$("[data-i-list]").forEach(e=>{e.innerHTML=t(e.dataset.iList).map(x=>`<li>${x}</li>`).join("");});
+  $$(".lang button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.l===lang));
+  renderSigns();
+  if($("#demoBanner").dataset.on) {$("#demoBanner").textContent=t("demo");}
+  if(lastResult) renderResult(lastResult);
+  try{localStorage.setItem("hg_lang",lang)}catch(e){}
+}
+$$(".lang button").forEach(b=>b.onclick=()=>{lang=b.dataset.l;applyLang()});
+
+/* routing */
+function route(){
+  const p=(location.hash||"#home").slice(1); const id=document.getElementById("p-"+p)?p:"home";
+  $$("section.page").forEach(s=>s.classList.toggle("on",s.id==="p-"+id));
+  $$("nav a").forEach(a=>a.classList.toggle("on",a.dataset.p===id));
+  window.scrollTo(0,0);
+  if(id==="check") loadModel();
+}
+addEventListener("hashchange",route);
+
+/* warning signs */
+function renderSigns(){
+  const list=t("signs");
+  $("#signList").innerHTML=list.map((s,i)=>`<li id="sg${i}"><span class="b">${i+1}</span><span>${s}</span></li>`).join("");
+  $$("#cowmap .pin").forEach(p=>p.remove());
+  list.forEach((_,i)=>{
+    const [x,y]=PINS_FIX[i];
+    const b=document.createElement("button");b.className="pin";b.textContent=i+1;
+    b.style.left=x+"%";b.style.top=y+"%";b.setAttribute("aria-label","Sign "+(i+1));
+    b.onclick=()=>{$$(".signs li").forEach(l=>l.classList.remove("hl"));const li=$("#sg"+i);li.classList.add("hl");li.scrollIntoView({behavior:"smooth",block:"center"})};
+    $("#cowmap").appendChild(b);
+  });
+}
+
+/* model */
+async function loadModel(){
+  if(model||demo) return;
+  try{
+    if(!window.tmImage) throw new Error("tmImage library not loaded");
+    model=await tmImage.load(MODEL_URL+"model.json",MODEL_URL+"metadata.json");
+  }catch(err){
+    console.warn("Model not loaded – demo mode",err);
+    demo=true; const b=$("#demoBanner"); b.dataset.on=1; b.style.display="block"; b.textContent=t("demo");
+  }
+}
+
+/* image input */
+function setFile(f){
+  if(!f||!f.type.startsWith("image/")) return;
+  const url=URL.createObjectURL(f); const img=$("#preview");
+  img.onload=()=>{currentImg=img;$("#analyze").disabled=false};
+  img.onerror=()=>alert(t("loadErr"));
+  img.src=url; img.style.display="block"; $("#dropText").style.display="none";
+  $("#result").style.display="none"; lastResult=null;
+}
+$("#cam").onchange=e=>setFile(e.target.files[0]);
+$("#file").onchange=e=>setFile(e.target.files[0]);
+const drop=$("#drop");
+["dragover","dragenter"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("drag")}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("drag")}));
+drop.addEventListener("drop",e=>setFile(e.dataTransfer.files[0]));
+
+/* classify */
+let lastResult=null;
+function kind(name){const n=name.toLowerCase(); if(n.includes("health")||n.includes("normal")) return "healthy"; if(n.includes("lump")||n.includes("lsd")) return "lumpy"; return "other";}
+$("#analyze").onclick=async()=>{
+  if(!currentImg){alert(t("noImg"));return}
+  $("#spin").style.display="block"; $("#result").style.display="none";
+  await loadModel(); let preds;
+  try{
+    if(model){ preds=(await model.predict(currentImg)).map(p=>({name:p.className,p:p.probability})); }
+    else { // DEMO – clearly labelled, random, not a real analysis
+      const r=[Math.random(),Math.random(),Math.random()],s=r.reduce((a,b)=>a+b);
+      preds=[["Healthy",r[0]/s],["Lumpy skin signs",r[1]/s],["Other skin problem",r[2]/s]].map(([name,p])=>({name,p}));
+    }
+  }catch(e){console.error(e);alert("Analysis failed: "+e.message);$("#spin").style.display="none";return}
+  $("#spin").style.display="none";
+  preds.sort((a,b)=>b.p-a.p);
+  lastResult={preds,demo:!model};
+  renderResult(lastResult);
+};
+
+function renderResult(R){
+  const preds=R.preds, top=preds[0], k=kind(top.name);
+  const lumpyP=Math.max(0,...preds.filter(x=>kind(x.name)==="lumpy").map(x=>x.p));
+  let state,title,text,steps;
+  // Recall-first rule: a sizeable lumpy-skin probability raises a warning even if it is not the top class.
+  if(lumpyP>=SICK_WARN && k!=="lumpy"){state="sick";title=t("lumpy");text=t("tLumpy");steps=t("sLumpy");}
+  else if(top.p<SURE){state="unsure";title=t("unsure");text=t("unsureT");steps=t("sUnsure");}
+  else if(k==="healthy"){state="ok";title=t("healthy");text=t("tHealthy");steps=t("sHealthy");}
+  else if(k==="lumpy"){state="sick";title=t("lumpy");text=t("tLumpy");steps=t("sLumpy");}
+  else {state="other";title=t("other");text=t("tOther");steps=t("sOther");}
+  const v=$("#verdict"); v.className="verdict "+state;
+  const dt=$("#demoTag"); dt.style.display=R.demo?"inline-block":"none"; dt.textContent=t("demoTag");
+  $("#vTitle").textContent=title;
+  $("#vConf").textContent=`${t("conf")}: ${(top.p*100).toFixed(0)}% (${top.name})`;
+  $("#bars").innerHTML=preds.map(p=>`<div class="bar-row"><span>${p.name}</span><div class="track"><div class="fill" style="width:${(p.p*100).toFixed(0)}%"></div></div><span>${(p.p*100).toFixed(0)}%</span></div>`).join("");
+  $("#vText").textContent=text;
+  $("#vSteps").innerHTML=steps.map(s=>`<li>${s}</li>`).join("");
+  $("#findVet").href="https://www.google.com/maps/search/veterinary+hospital+near+me";
+  $("#result").style.display="block";
+  lastSpeech=[title,text,...steps].join(". ");
+}
+
+/* read aloud */
+$("#speak").onclick=()=>{
+  if(!("speechSynthesis" in window)){alert("Read aloud is not supported on this browser.");return}
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(lastSpeech); u.lang=SPEECH[lang]; u.rate=.9;
+  speechSynthesis.speak(u);
+};
+
+/* own vet number — stored only on this device */
+function showMine(){let n="";try{n=localStorage.getItem("hg_vet")||""}catch(e){}
+  $("#vetnum").value=n; const a=$("#callMine"); if(n){a.href="tel:"+n.replace(/[^+\d]/g,"");a.style.display="inline-block"}else a.style.display="none";}
+$("#saveVet").onclick=()=>{try{localStorage.setItem("hg_vet",$("#vetnum").value.trim())}catch(e){} showMine();};
+
+/* init */
+try{const s=localStorage.getItem("hg_lang"); if(s&&T[s]) lang=s;}catch(e){}
+applyLang(); showMine(); route();
+</script>
+</body>
+</html>
